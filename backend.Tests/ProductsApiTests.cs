@@ -10,8 +10,18 @@ using Xunit;
 
 namespace backend.Tests;
 
+// Prevent database tests from running in parallel with other collections.
+[CollectionDefinition("Product Database Tests", DisableParallelization = true)]
+public class ProductDatabaseTestCollection
+{
+}
+
+[Collection("Product Database Tests")]
 public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
 {
+    private const string TestDatabaseName =
+        "inventory_management_integration_test";
+
     private readonly HttpClient _client;
     private readonly CustomWebApplicationFactory _factory;
 
@@ -21,68 +31,25 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
         _client = factory.CreateClient();
     }
 
-
-    [Fact]
-    public void ShowTestDatabaseConnection()
+    // TEST ISOLATION
+    private async Task ClearProductsAsync()
     {
-        using var scope = _factory.Services.CreateScope();
+        await using var scope = _factory.Services.CreateAsyncScope();
 
         var db = scope.ServiceProvider
             .GetRequiredService<AppDbContext>();
 
-        var connection = db.Database.GetDbConnection();
+        var databaseName = db.Database.GetDbConnection().Database;
 
-        connection.Open();
+        Assert.Equal(TestDatabaseName, databaseName);
 
-        try
-        {
-            using var command = connection.CreateCommand();
-
-            command.CommandText = """
-            SELECT
-                current_database(),
-                inet_server_addr()::text,
-                inet_server_port(),
-                current_schema(),
-                to_regclass('public."Products"')::text,
-                to_regclass('public.categories')::text,
-                to_regclass('public."__EFMigrationsHistory"')::text;
-            """;
-
-            using var reader = command.ExecuteReader();
-
-            if (reader.Read())
-            {
-                Console.WriteLine($"Database: {reader.GetValue(0)}");
-                Console.WriteLine($"Server IP: {reader.GetValue(1)}");
-                Console.WriteLine($"Server port: {reader.GetValue(2)}");
-                Console.WriteLine($"Schema: {reader.GetValue(3)}");
-                Console.WriteLine($"Products: {reader.GetValue(4)}");
-                Console.WriteLine($"Categories: {reader.GetValue(5)}");
-                Console.WriteLine($"Migration history: {reader.GetValue(6)}");
-            }
-        }
-        finally
-        {
-            connection.Close();
-        }
+        await db.Products.ExecuteDeleteAsync();
     }
 
-
-    [Fact]
-    public async Task GetProducts_ReturnsOk()
+    // TEST HELPER
+    // Create a product and return its actual database ID.
+    private async Task<int> CreateProductAsync()
     {
-        var response = await _client.GetAsync("/api/products?page=1&pageSize=10");
-
-        Assert.Equal(
-            HttpStatusCode.OK,
-            response.StatusCode);
-    }
-
-    [Fact]
-    public async Task CreateProduct_ValidData_ReturnsCreated()
-    {
-        // Arrange: prepare a new product
         var product = new
         {
             name = "Integration Test Product",
@@ -92,39 +59,203 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             categoryId = (int?)null
         };
 
-        // Act: send POST request
-        var response = await _client.PostAsJsonAsync( "/api/products",  product);
+        var response = await _client.PostAsJsonAsync(
+            "/api/products",
+            product);
 
-        // Assert: expect 201 Created
-        Assert.Equal( HttpStatusCode.Created,  response.StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Created,
+            response.StatusCode);
 
-        // Verify response body
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var body = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
 
-        Assert.Equal( product.name,body.GetProperty("name").GetString());
+        return body.GetProperty("id").GetInt32();
+    }
 
-        Assert.Equal(product.sku,body.GetProperty("sku").GetString());
+    // GET: api/products
+    [Fact]
+    public async Task GetProducts_ReturnsOk()
+    {
+        await ClearProductsAsync();
 
-        Assert.True(body.GetProperty("id").GetInt32() > 0);
+        var response = await _client.GetAsync(
+            "/api/products?page=1&pageSize=10");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            response.StatusCode);
+    }
+
+    // GET: api/products/{id}
+    [Fact]
+    public async Task GetProduct_ExistingId_ReturnsOk()
+    {
+        await ClearProductsAsync();
+
+        var productId = await CreateProductAsync();
+
+        var response = await _client.GetAsync(
+            $"/api/products/{productId}");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            response.StatusCode);
+
+        var body = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            productId,
+            body.GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task GetProduct_NotFound_ReturnsNotFound()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.GetAsync(
+            $"/api/products/{int.MaxValue}");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            response.StatusCode);
+    }
+
+    // GET VALIDATION
+    [Fact]
+    public async Task GetProducts_InvalidPage_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.GetAsync(
+            "/api/products?page=0");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetProducts_InvalidPageSize_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.GetAsync(
+            "/api/products?pageSize=101");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetProducts_NegativeMinPrice_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.GetAsync(
+            "/api/products?minPrice=-1");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetProducts_MinPriceGreaterThanMaxPrice_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.GetAsync(
+            "/api/products?minPrice=100&maxPrice=50");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetProducts_InvalidSortBy_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.GetAsync(
+            "/api/products?sortBy=invalidField");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetProducts_InvalidSortOrder_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.GetAsync(
+            "/api/products?sortOrder=invalid");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    // POST: api/products
+    [Fact]
+    public async Task CreateProduct_ValidData_ReturnsCreated()
+    {
+        await ClearProductsAsync();
+
+        var product = new
+        {
+            name = "Integration Test Product",
+            sku = $"TEST-{Guid.NewGuid():N}",
+            unitPrice = 12.50m,
+            quantity = 20,
+            categoryId = (int?)null
+        };
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/products",
+            product);
+
+        Assert.Equal(
+            HttpStatusCode.Created,
+            response.StatusCode);
+
+        var body = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            product.name,
+            body.GetProperty("name").GetString());
+
+        Assert.Equal(
+            product.sku,
+            body.GetProperty("sku").GetString());
+
+        Assert.True(
+            body.GetProperty("id").GetInt32() > 0);
     }
 
     [Fact]
     public async Task CreateProduct_DuplicateSku_ReturnsConflict()
     {
-        // Arrange: use a unique SKU for this test
-       // Generate a unique value to minimize conflicts with existing SKUs in the test database.
+        await ClearProductsAsync();
+
         var sku = $"DUP-{Guid.NewGuid():N}";
 
         var product = new
         {
             name = "Duplicate SKU Test Product",
-            sku = sku,
+            sku,
             unitPrice = 15.00m,
             quantity = 5,
             categoryId = (int?)null
         };
 
-        // Create the first product
         var firstResponse = await _client.PostAsJsonAsync(
             "/api/products",
             product);
@@ -133,11 +264,10 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             HttpStatusCode.Created,
             firstResponse.StatusCode);
 
-        // Act: attempt to create another product with the same SKU
         var duplicateProduct = new
         {
             name = "Another Product",
-            sku = sku,
+            sku,
             unitPrice = 20.00m,
             quantity = 10,
             categoryId = (int?)null
@@ -147,9 +277,238 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             "/api/products",
             duplicateProduct);
 
-        // Assert: expect 409 Conflict
         Assert.Equal(
             HttpStatusCode.Conflict,
             duplicateResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProduct_InvalidCategory_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var product = new
+        {
+            name = "Invalid Category Test",
+            sku = $"CAT-{Guid.NewGuid():N}",
+            unitPrice = 10.00m,
+            quantity = 5,
+            categoryId = int.MaxValue
+        };
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/products",
+            product);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProduct_NegativeUnitPrice_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var product = new
+        {
+            name = "Invalid Price Product",
+            sku = $"PRICE-{Guid.NewGuid():N}",
+            unitPrice = -10.00m,
+            quantity = 5,
+            categoryId = (int?)null
+        };
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/products",
+            product);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProduct_NegativeQuantity_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var product = new
+        {
+            name = "Invalid Quantity Product",
+            sku = $"QTY-{Guid.NewGuid():N}",
+            unitPrice = 10.00m,
+            quantity = -5,
+            categoryId = (int?)null
+        };
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/products",
+            product);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateProduct_MissingName_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var product = new
+        {
+            name = "",
+            sku = $"NAME-{Guid.NewGuid():N}",
+            unitPrice = 10.00m,
+            quantity = 5,
+            categoryId = (int?)null
+        };
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/products",
+            product);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    // PUT: api/products/{id}
+    [Fact]
+    public async Task UpdateProduct_ValidData_ReturnsNoContent()
+    {
+        await ClearProductsAsync();
+
+        var productId = await CreateProductAsync();
+
+        var updatedProduct = new
+        {
+            name = "Updated Product",
+            sku = $"UPDATED-{Guid.NewGuid():N}",
+            unitPrice = 35.00m,
+            quantity = 50,
+            categoryId = (int?)null
+        };
+
+        var response = await _client.PutAsJsonAsync(
+            $"/api/products/{productId}",
+            updatedProduct);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            response.StatusCode);
+
+        // Verify the updated data.
+        var getResponse = await _client.GetAsync(
+            $"/api/products/{productId}");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            getResponse.StatusCode);
+
+        var body = await getResponse.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            updatedProduct.name,
+            body.GetProperty("name").GetString());
+
+        Assert.Equal(
+            updatedProduct.sku,
+            body.GetProperty("sku").GetString());
+
+        Assert.Equal(
+            updatedProduct.unitPrice,
+            body.GetProperty("unitPrice").GetDecimal());
+
+        Assert.Equal(
+            updatedProduct.quantity,
+            body.GetProperty("quantity").GetInt32());
+    }
+
+    [Fact]
+    public async Task UpdateProduct_NotFound_ReturnsNotFound()
+    {
+        await ClearProductsAsync();
+
+        var product = new
+        {
+            name = "Updated Product",
+            sku = $"UPDATE-{Guid.NewGuid():N}",
+            unitPrice = 25.00m,
+            quantity = 15,
+            categoryId = (int?)null
+        };
+
+        var response = await _client.PutAsJsonAsync(
+            $"/api/products/{int.MaxValue}",
+            product);
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_NegativeUnitPrice_ReturnsBadRequest()
+    {
+        await ClearProductsAsync();
+
+        var productId = await CreateProductAsync();
+
+        var updatedProduct = new
+        {
+            name = "Invalid Updated Product",
+            sku = $"UPDATE-{Guid.NewGuid():N}",
+            unitPrice = -10.00m,
+            quantity = 5,
+            categoryId = (int?)null
+        };
+
+        var response = await _client.PutAsJsonAsync(
+            $"/api/products/{productId}",
+            updatedProduct);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    // DELETE: api/products/{id}
+    [Fact]
+    public async Task DeleteProduct_ExistingId_ReturnsNoContent()
+    {
+        await ClearProductsAsync();
+
+        var productId = await CreateProductAsync();
+
+        var response = await _client.DeleteAsync(
+            $"/api/products/{productId}");
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            response.StatusCode);
+
+        // Verify the product no longer exists.
+        var getResponse = await _client.GetAsync(
+            $"/api/products/{productId}");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            getResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteProduct_NotFound_ReturnsNotFound()
+    {
+        await ClearProductsAsync();
+
+        var response = await _client.DeleteAsync(
+            $"/api/products/{int.MaxValue}");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            response.StatusCode);
     }
 }

@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
 
     public DbSet<Category> Categories => Set<Category>();
 
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -22,8 +23,7 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Product>(entity =>
         {
-            entity.HasIndex(p => p.SKU)
-                .IsUnique();
+
 
             entity.ToTable("Products", table =>
             {
@@ -56,7 +56,37 @@ public class AppDbContext : DbContext
         // Map Category to the existing lowercase PostgreSQL table.
         modelBuilder.Entity<Category>()
                 .ToTable("categories");
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.ToTable("Users");
 
+            entity.HasKey(u => u.Id);
+
+            entity.Property(u => u.FullName)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(u => u.Email)
+                .HasMaxLength(256)
+                .IsRequired();
+
+            entity.Property(u => u.PasswordHash)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(u => u.Role)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(u => u.IsActive)
+                .IsRequired();
+
+            entity.Property(u => u.CreatedAtUtc)
+                .IsRequired();
+
+            entity.Property(u => u.UpdatedAtUtc);
+
+        });
     }
 
 }
