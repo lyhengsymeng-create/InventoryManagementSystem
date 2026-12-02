@@ -22,6 +22,51 @@ namespace backend.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("backend.Models.Branch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Branches_Code");
+
+                    b.ToTable("Branches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Branches_Code_NotEmpty", "length(trim(\"Code\")) > 0");
+
+                            t.HasCheckConstraint("CK_Branches_Name_NotEmpty", "length(trim(\"Name\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("backend.Models.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -38,6 +83,50 @@ namespace backend.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("categories", (string)null);
+                });
+
+            modelBuilder.Entity("backend.Models.InventoryBalance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("QuantityOnHand")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<decimal>("QuantityReserved")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WarehouseLocationId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseLocationId")
+                        .HasDatabaseName("IX_InventoryBalances_WarehouseLocation");
+
+                    b.HasIndex("ProductId", "WarehouseLocationId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_InventoryBalances_Product_Location");
+
+                    b.ToTable("InventoryBalances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryBalances_OnHand_NonNegative", "\"QuantityOnHand\" >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryBalances_Reserved_LTE_OnHand", "\"QuantityReserved\" <= \"QuantityOnHand\"");
+
+                            t.HasCheckConstraint("CK_InventoryBalances_Reserved_NonNegative", "\"QuantityReserved\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.Product", b =>
@@ -123,6 +212,174 @@ namespace backend.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("backend.Models.Warehouse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int?>("OwnerBranchId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WarehouseType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Warehouses_Code");
+
+                    b.HasIndex("OwnerBranchId");
+
+                    b.ToTable("Warehouses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Warehouses_Code_NotEmpty", "length(trim(\"Code\")) > 0");
+
+                            t.HasCheckConstraint("CK_Warehouses_Name_NotEmpty", "length(trim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("CK_Warehouses_Ownership_Valid", "(\r\n    \"WarehouseType\" = 'CENTRAL'\r\n    AND \"OwnerBranchId\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"WarehouseType\" = 'BRANCH'\r\n    AND \"OwnerBranchId\" IS NOT NULL\r\n)\r\nOR\r\n(\r\n    \"WarehouseType\" = 'REGIONAL'\r\n)");
+
+                            t.HasCheckConstraint("CK_Warehouses_Type_Valid", "\"WarehouseType\" IN ('CENTRAL', 'BRANCH', 'REGIONAL')");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.WarehouseBranchAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeactivatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("IX_WarehouseBranchAssignments_Branch");
+
+                    b.HasIndex("WarehouseId", "BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WarehouseBranchAssignments_Active")
+                        .HasFilter("\"IsActive\" = TRUE");
+
+                    b.ToTable("WarehouseBranchAssignments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WarehouseBranchAssignments_Deactivation", "(\r\n    \"IsActive\" = TRUE\r\n    AND \"DeactivatedAtUtc\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"IsActive\" = FALSE\r\n    AND \"DeactivatedAtUtc\" IS NOT NULL\r\n)");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.WarehouseLocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LocationType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WarehouseLocations_Warehouse_Code");
+
+                    b.ToTable("WarehouseLocations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WarehouseLocations_Code_NotEmpty", "length(trim(\"Code\")) > 0");
+
+                            t.HasCheckConstraint("CK_WarehouseLocations_Name_NotEmpty", "length(trim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("CK_WarehouseLocations_Type_Valid", "\"LocationType\" IN (\r\n    'SELLABLE',\r\n    'DAMAGED',\r\n    'QUARANTINE'\r\n)");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.InventoryBalance", b =>
+                {
+                    b.HasOne("backend.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.WarehouseLocation", "WarehouseLocation")
+                        .WithMany("InventoryBalances")
+                        .HasForeignKey("WarehouseLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("WarehouseLocation");
+                });
+
             modelBuilder.Entity("backend.Models.Product", b =>
                 {
                     b.HasOne("backend.Models.Category", "Category")
@@ -133,9 +390,68 @@ namespace backend.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("backend.Models.Warehouse", b =>
+                {
+                    b.HasOne("backend.Models.Branch", "OwnerBranch")
+                        .WithMany("OwnedWarehouses")
+                        .HasForeignKey("OwnerBranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("OwnerBranch");
+                });
+
+            modelBuilder.Entity("backend.Models.WarehouseBranchAssignment", b =>
+                {
+                    b.HasOne("backend.Models.Branch", "Branch")
+                        .WithMany("WarehouseAssignments")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Warehouse", "Warehouse")
+                        .WithMany("BranchAssignments")
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("backend.Models.WarehouseLocation", b =>
+                {
+                    b.HasOne("backend.Models.Warehouse", "Warehouse")
+                        .WithMany("Locations")
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("backend.Models.Branch", b =>
+                {
+                    b.Navigation("OwnedWarehouses");
+
+                    b.Navigation("WarehouseAssignments");
+                });
+
             modelBuilder.Entity("backend.Models.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("backend.Models.Warehouse", b =>
+                {
+                    b.Navigation("BranchAssignments");
+
+                    b.Navigation("Locations");
+                });
+
+            modelBuilder.Entity("backend.Models.WarehouseLocation", b =>
+                {
+                    b.Navigation("InventoryBalances");
                 });
 #pragma warning restore 612, 618
         }

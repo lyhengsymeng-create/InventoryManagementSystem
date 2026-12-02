@@ -1,11 +1,16 @@
 
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using backend.Data;
 using backend.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using Xunit;
 
 namespace backend.Tests;
@@ -22,6 +27,16 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     private const string TestDatabaseName =
         "inventory_management_integration_test";
 
+    // These JWT values must match the values used in AuthApiTests.
+    private const string TestJwtIssuer =
+        "InventoryManagementSystem.Tests";
+
+    private const string TestJwtAudience =
+        "InventoryManagementSystem.Tests.Client";
+
+    private const string TestJwtSigningKey =
+        "InventoryTestJwtSigningKey32Byte";
+
     private readonly HttpClient _client;
     private readonly CustomWebApplicationFactory _factory;
 
@@ -29,9 +44,61 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         _factory = factory;
         _client = factory.CreateClient();
+
+        // Default role for product integration tests.
+        // STAFF can read, create, and update products.
+        SetBearerToken("STAFF");
     }
 
-    // TEST ISOLATION
+    // =========================================================
+    // JWT TEST HELPER
+    // =========================================================
+
+    private void SetBearerToken(string role)
+    {
+        var token = CreateJwtToken(role);
+
+        _client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+    }
+
+    private static string CreateJwtToken(string role)
+    {
+        var now = DateTime.UtcNow;
+
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, "123"),
+            new(ClaimTypes.NameIdentifier, "123"),
+            new(ClaimTypes.Name, "Integration Test User"),
+            new(ClaimTypes.Email, "product-test@example.com"),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(ClaimTypes.Role, role)
+        };
+
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(TestJwtSigningKey));
+
+        var credentials = new SigningCredentials(
+            key,
+            SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: TestJwtIssuer,
+            audience: TestJwtAudience,
+            claims: claims,
+            notBefore: now.AddMinutes(-1),
+            expires: now.AddMinutes(30),
+            signingCredentials: credentials);
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    // =========================================================
+    // TEST DATABASE ISOLATION
+    // =========================================================
+
+
     private async Task ClearProductsAsync()
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -39,17 +106,24 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
         var db = scope.ServiceProvider
             .GetRequiredService<AppDbContext>();
 
-        var databaseName = db.Database.GetDbConnection().Database;
-
-        Assert.Equal(TestDatabaseName, databaseName);
+        // Validate Host, Port, and Database before deleting anything.
+        TestDatabaseSafety.Validate(
+            db.Database.GetConnectionString());
 
         await db.Products.ExecuteDeleteAsync();
     }
 
+
+    // =========================================================
     // TEST HELPER
     // Create a product and return its actual database ID.
+    // =========================================================
+
     private async Task<int> CreateProductAsync()
     {
+        // Creating products is allowed for STAFF.
+        SetBearerToken("STAFF");
+
         var product = new
         {
             name = "Integration Test Product",
@@ -73,11 +147,16 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
         return body.GetProperty("id").GetInt32();
     }
 
+    // =========================================================
     // GET: api/products
+    // =========================================================
+
     [Fact]
     public async Task GetProducts_ReturnsOk()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("STAFF");
 
         var response = await _client.GetAsync(
             "/api/products?page=1&pageSize=10");
@@ -88,12 +167,15 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     // GET: api/products/{id}
+
     [Fact]
     public async Task GetProduct_ExistingId_ReturnsOk()
     {
         await ClearProductsAsync();
 
         var productId = await CreateProductAsync();
+
+        SetBearerToken("STAFF");
 
         var response = await _client.GetAsync(
             $"/api/products/{productId}");
@@ -115,6 +197,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var response = await _client.GetAsync(
             $"/api/products/{int.MaxValue}");
 
@@ -123,11 +207,16 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             response.StatusCode);
     }
 
+    // =========================================================
     // GET VALIDATION
+    // =========================================================
+
     [Fact]
     public async Task GetProducts_InvalidPage_ReturnsBadRequest()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("STAFF");
 
         var response = await _client.GetAsync(
             "/api/products?page=0");
@@ -142,6 +231,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var response = await _client.GetAsync(
             "/api/products?pageSize=101");
 
@@ -154,6 +245,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     public async Task GetProducts_NegativeMinPrice_ReturnsBadRequest()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("STAFF");
 
         var response = await _client.GetAsync(
             "/api/products?minPrice=-1");
@@ -168,6 +261,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var response = await _client.GetAsync(
             "/api/products?minPrice=100&maxPrice=50");
 
@@ -180,6 +275,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     public async Task GetProducts_InvalidSortBy_ReturnsBadRequest()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("STAFF");
 
         var response = await _client.GetAsync(
             "/api/products?sortBy=invalidField");
@@ -194,6 +291,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var response = await _client.GetAsync(
             "/api/products?sortOrder=invalid");
 
@@ -202,11 +301,16 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             response.StatusCode);
     }
 
+    // =========================================================
     // POST: api/products
+    // =========================================================
+
     [Fact]
     public async Task CreateProduct_ValidData_ReturnsCreated()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("STAFF");
 
         var product = new
         {
@@ -244,6 +348,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     public async Task CreateProduct_DuplicateSku_ReturnsConflict()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("STAFF");
 
         var sku = $"DUP-{Guid.NewGuid():N}";
 
@@ -287,6 +393,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var product = new
         {
             name = "Invalid Category Test",
@@ -309,6 +417,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     public async Task CreateProduct_NegativeUnitPrice_ReturnsBadRequest()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("STAFF");
 
         var product = new
         {
@@ -333,6 +443,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var product = new
         {
             name = "Invalid Quantity Product",
@@ -356,6 +468,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var product = new
         {
             name = "",
@@ -374,13 +488,18 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             response.StatusCode);
     }
 
+    // =========================================================
     // PUT: api/products/{id}
+    // =========================================================
+
     [Fact]
     public async Task UpdateProduct_ValidData_ReturnsNoContent()
     {
         await ClearProductsAsync();
 
         var productId = await CreateProductAsync();
+
+        SetBearerToken("STAFF");
 
         var updatedProduct = new
         {
@@ -432,6 +551,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         await ClearProductsAsync();
 
+        SetBearerToken("STAFF");
+
         var product = new
         {
             name = "Updated Product",
@@ -457,6 +578,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
 
         var productId = await CreateProductAsync();
 
+        SetBearerToken("STAFF");
+
         var updatedProduct = new
         {
             name = "Invalid Updated Product",
@@ -473,15 +596,23 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(
             HttpStatusCode.BadRequest,
             response.StatusCode);
-    }
+    }   
 
+    // =========================================================
     // DELETE: api/products/{id}
+    // DELETE requires MANAGER or ADMIN.
+    // =========================================================
+
     [Fact]
     public async Task DeleteProduct_ExistingId_ReturnsNoContent()
     {
         await ClearProductsAsync();
 
+        // STAFF creates the product.
         var productId = await CreateProductAsync();
+
+        // MANAGER is authorized to delete products.
+        SetBearerToken("MANAGER");
 
         var response = await _client.DeleteAsync(
             $"/api/products/{productId}");
@@ -503,6 +634,8 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     public async Task DeleteProduct_NotFound_ReturnsNotFound()
     {
         await ClearProductsAsync();
+
+        SetBearerToken("MANAGER");
 
         var response = await _client.DeleteAsync(
             $"/api/products/{int.MaxValue}");

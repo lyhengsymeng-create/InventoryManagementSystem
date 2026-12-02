@@ -1,11 +1,14 @@
 
 using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using backend.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -17,6 +20,24 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+
+        builder.ConfigureAppConfiguration(
+            (_, configuration) =>
+            {
+                var testJwtKey = Convert.ToBase64String(
+                    Encoding.UTF8.GetBytes(
+                        "InventoryTestJwtSigningKey32Byte"));
+
+                var testSettings = new Dictionary<string, string?>
+                {
+                    ["Jwt:Issuer"] = "InventoryManagementSystem.Tests",
+                    ["Jwt:Audience"] = "InventoryManagementSystem.Tests.Client",
+                    ["Jwt:Key"] = testJwtKey,
+                    ["Jwt:ExpiresMinutes"] = "30"
+                };
+
+                configuration.AddInMemoryCollection(testSettings);
+            });
 
         builder.ConfigureServices(services =>
         {
@@ -33,6 +54,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
                     "Missing INVENTORY_TEST_CONNECTION_STRING environment variable.");
             }
 
+            // Validate BEFORE registering the test database.
+            TestDatabaseSafety.Validate(connectionString);
+
             services.AddDbContext<AppDbContext>(
                 options => options.UseNpgsql(connectionString));
 
@@ -45,29 +69,25 @@ internal sealed class ApplyTestDatabaseMigrations : IHostedService
 {
     private readonly IServiceScopeFactory _scopeFactory;
 
-    public ApplyTestDatabaseMigrations(IServiceScopeFactory scopeFactory)
+    public ApplyTestDatabaseMigrations(
+        IServiceScopeFactory scopeFactory)
     {
         _scopeFactory = scopeFactory;
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public async Task StartAsync(
+        CancellationToken cancellationToken)
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
 
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var db = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
-        // Safety check: only migrate the dedicated integration-test database.
-        var databaseName = db.Database.GetDbConnection().Database;
+        // Validate the actual configured EF Core connection string.
+        TestDatabaseSafety.Validate(
+            db.Database.GetConnectionString());
 
-        if (!string.Equals(
-                databaseName,
-                "inventory_management_integration_test",
-                StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException(
-                "Refusing to migrate: the configured database is not the dedicated test database.");
-        }
-
+        // Migration is allowed only after validation succeeds.
         await db.Database.MigrateAsync(cancellationToken);
     }
 

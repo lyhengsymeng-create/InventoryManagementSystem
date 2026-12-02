@@ -1,4 +1,5 @@
 
+using System.ComponentModel.DataAnnotations;
 using backend.DTOs;
 using backend.Exceptions;
 using backend.Models;
@@ -7,7 +8,6 @@ using backend.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using System.ComponentModel.DataAnnotations;
 
 namespace backend.Services;
 
@@ -18,19 +18,74 @@ public class AuthService : IAuthService
 
     private readonly IUserRepository _repository;
     private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly IJwtTokenService _jwtTokenService;
 
     public AuthService(
         IUserRepository repository,
-        IPasswordHasher<User> passwordHasher)
+        IPasswordHasher<User> passwordHasher,
+        IJwtTokenService jwtTokenService)
     {
         _repository = repository;
         _passwordHasher = passwordHasher;
+        _jwtTokenService = jwtTokenService;
     }
 
+   
+
+    public async Task<LoginResponseDto> LoginAsync(
+        LoginRequestDto dto)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        // 1. Normalize Email
+        string normalizedEmail =
+            dto.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+
+        // Do not trim passwords
+        string password = dto.Password ?? string.Empty;
+
+        // 2. Validate Input
+        if (string.IsNullOrWhiteSpace(normalizedEmail) ||
+            normalizedEmail.Length > 256 ||
+            string.IsNullOrWhiteSpace(password) ||
+            password.Length > 100)
+        {
+            throw new InvalidCredentialsException();
+        }
+
+        // 3. Find User
+        var user = await _repository.GetByNormalizedEmailAsync(
+            normalizedEmail);
+
+        // 4. Reject Missing or Inactive Accounts
+        if (user is null || !user.IsActive)
+        {
+            throw new InvalidCredentialsException();
+        }
+
+        // 5. Verify Password
+        var verificationResult =
+            _passwordHasher.VerifyHashedPassword(
+                user,
+                user.PasswordHash,
+                password);
+
+        if (verificationResult == PasswordVerificationResult.Failed)
+        {
+            throw new InvalidCredentialsException();
+        }
+
+        // 6. Generate JWT Token
+        return _jwtTokenService.GenerateToken(user);
+    }
+
+    // users  RegisterAsync 
     public async Task<UserResponseDto> RegisterAsync(
         RegisterRequestDto dto)
     {
-        // 1. Validate FullName
+        ArgumentNullException.ThrowIfNull(dto);
+
+        // 1. Validate Full Name
         string fullName = dto.FullName?.Trim() ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(fullName) ||
@@ -64,7 +119,7 @@ public class AuthService : IAuthService
                 "Password must contain between 8 and 100 characters and cannot be whitespace only.");
         }
 
-        // 4. Check duplicate email
+        // 4. Check Duplicate Email
         var existingUser =
             await _repository.GetByNormalizedEmailAsync(
                 normalizedEmail);
@@ -74,7 +129,8 @@ public class AuthService : IAuthService
             throw new DuplicateEmailException();
         }
 
-        // 5. Create User ( always can is STAFF)
+        // 5. Create User
+        // Public registration always assigns STAFF role.
         var user = new User
         {
             FullName = fullName,
@@ -85,16 +141,18 @@ public class AuthService : IAuthService
         };
 
         // 6. Hash Password
-        user.PasswordHash =  _passwordHasher.HashPassword(user, password);
+        user.PasswordHash =
+            _passwordHasher.HashPassword(user, password);
 
-        // 7. Save safely
+        // 7. Save User Safely
         await _repository.AddAsync(user);
 
         await SaveChangesSafelyAsync();
 
-        // 8. Return safe response
+        // 8. Return Safe User Response
         return MapToResponse(user);
     }
+
 
     private async Task SaveChangesSafelyAsync()
     {
@@ -112,6 +170,7 @@ public class AuthService : IAuthService
             throw new DuplicateEmailException();
         }
     }
+     // user response 
 
     private static UserResponseDto MapToResponse(User user)
     {

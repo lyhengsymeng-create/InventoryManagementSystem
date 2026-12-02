@@ -1,10 +1,12 @@
 using backend.Data;
-using backend.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
+using backend.Models;
 
 namespace backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/categories")]
 public class CategoriesController : ControllerBase
@@ -37,7 +39,9 @@ public class CategoriesController : ControllerBase
 
         return Ok(categories);
      }
+
     // POST : api/categories
+    [Authorize(Roles = $"{UserRoles.ADMIN},{UserRoles.MANAGER}")]
     [HttpPost]
     public async Task<ActionResult<Category>> Create([FromBody] Category category)
     {
@@ -51,6 +55,8 @@ public class CategoriesController : ControllerBase
     }
 
     // PUT: api/categories/{id}
+
+    [Authorize(Roles = $"{UserRoles.ADMIN},{UserRoles.MANAGER}")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update( int id, [FromBody] Category category)
     {
@@ -69,6 +75,8 @@ public class CategoriesController : ControllerBase
         return NoContent();
     }
     // DELETE : api/categories/{{id}
+
+    [Authorize(Roles = UserRoles.ADMIN)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

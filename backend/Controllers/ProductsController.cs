@@ -1,10 +1,11 @@
-
+        
 using backend.DTOs;
 using backend.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-
+using Microsoft.AspNetCore.Authorization;
+using backend.Models;
 namespace backend.Controllers;
-
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class ProductsController : ControllerBase
@@ -137,6 +138,7 @@ public class ProductsController : ControllerBase
     }
 
     // DELETE: api/products/1
+    [Authorize(Roles = $"{UserRoles.ADMIN},{UserRoles.MANAGER}")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

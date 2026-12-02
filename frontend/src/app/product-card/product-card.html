@@ -1,0 +1,53 @@
+
+<article class="product-card">
+  <h3>{{ product().name }}</h3>
+
+  <p>SKU: {{ product().sku }}</p>
+  <p>Price: ${{ product().unitPrice }}</p>
+  <p>Quantity: {{ product().quantity }}</p>
+
+  <div class="card-actions">
+    <button
+      type="button"
+      (click)="onEdit()"
+    >
+      Edit
+    </button>
+
+    @if (canDeleteProducts()) {
+      <button
+        type="button"
+        (click)="onDelete()"
+      >
+        Delete
+      </button>
+    }
+  </div>
+
+  <p>
+    Status:
+
+    @if (product().quantity > 0) {
+      <span>In Stock</span>
+    } @else {
+      <span>Out of Stock</span>
+    }
+  </p>
+
+  <div class="card-actions">
+    <button
+      type="button"
+      (click)="onIncrease()"
+    >
+      Increase
+    </button>
+
+    <button
+      type="button"
+      (click)="onDecrease()"
+      [disabled]="product().quantity === 0"
+    >
+      Decrease
+    </button>
+  </div>
+</article>
