@@ -22,6 +22,12 @@ namespace backend.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("StockMovementReferenceSequence");
+
+            modelBuilder.HasSequence("StockReconciliationReferenceSequence");
+
+            modelBuilder.HasSequence("StockReservationReferenceSequence");
+
             modelBuilder.Entity("backend.Models.Branch", b =>
                 {
                     b.Property<int>("Id")
@@ -167,6 +173,339 @@ namespace backend.Migrations
                             t.HasCheckConstraint("CK_Products_SKU_NotEmpty", "length(trim(\"SKU\")) > 0");
 
                             t.HasCheckConstraint("CK_Products_UnitPrice_NonNegative", "\"UnitPrice\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.StockMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DestinationWarehouseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MovementType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("PostedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PostedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("ReversalOfMovementId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SourceWarehouseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc")
+                        .HasDatabaseName("IX_StockMovements_CreatedAtUtc");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("DestinationWarehouseId")
+                        .HasDatabaseName("IX_StockMovements_DestinationWarehouse");
+
+                    b.HasIndex("PostedByUserId");
+
+                    b.HasIndex("ReferenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StockMovements_ReferenceNumber");
+
+                    b.HasIndex("ReversalOfMovementId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StockMovements_ReversalOfMovement")
+                        .HasFilter("\"ReversalOfMovementId\" IS NOT NULL");
+
+                    b.HasIndex("SourceWarehouseId")
+                        .HasDatabaseName("IX_StockMovements_SourceWarehouse");
+
+                    b.ToTable("StockMovements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StockMovements_MovementType_Valid", "\"MovementType\" IN (\r\n    'OpeningStock',\r\n    'StockIn',\r\n    'StockOut',\r\n    'AdjustmentIn',\r\n    'AdjustmentOut',\r\n    'Transfer',\r\n    'Reversal',\r\n    'StockConditionTransfer'\r\n)");
+
+                            t.HasCheckConstraint("CK_StockMovements_Posting_Valid", "(\r\n    \"Status\" = 'Posted'\r\n    AND \"PostedAtUtc\" IS NOT NULL\r\n    AND \"PostedByUserId\" IS NOT NULL\r\n)\r\nOR\r\n(\r\n    \"Status\" IN ('Draft', 'Cancelled')\r\n    AND \"PostedAtUtc\" IS NULL\r\n    AND \"PostedByUserId\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'Transfer'\r\n    AND \"Status\" IN (\r\n        'PartiallyDispatched',\r\n        'InTransit',\r\n        'PartiallyReceived'\r\n    )\r\n    AND \"PostedAtUtc\" IS NULL\r\n    AND \"PostedByUserId\" IS NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_StockMovements_ReferenceNumber_NotEmpty", "length(trim(\"ReferenceNumber\")) > 0");
+
+                            t.HasCheckConstraint("CK_StockMovements_Reversal_Reference", "(\r\n    \"MovementType\" = 'Reversal'\r\n    AND \"ReversalOfMovementId\" IS NOT NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" <> 'Reversal'\r\n    AND \"ReversalOfMovementId\" IS NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_StockMovements_Status_Valid", "\"Status\" IN (\r\n    'Draft',\r\n    'Posted',\r\n    'Cancelled',\r\n    'PartiallyDispatched',\r\n    'InTransit',\r\n    'PartiallyReceived'\r\n)");
+
+                            t.HasCheckConstraint("CK_StockMovements_Warehouses_Valid", "(\r\n    \"MovementType\" IN (\r\n        'OpeningStock',\r\n        'StockIn',\r\n        'AdjustmentIn'\r\n    )\r\n    AND \"SourceWarehouseId\" IS NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" IN (\r\n        'StockOut',\r\n        'AdjustmentOut'\r\n    )\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'Transfer'\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n    AND \"SourceWarehouseId\" <> \"DestinationWarehouseId\"\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'Reversal'\r\n    AND (\r\n        \"SourceWarehouseId\" IS NOT NULL\r\n        OR \"DestinationWarehouseId\" IS NOT NULL\r\n    )\r\n   \r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'StockConditionTransfer'\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n    AND \"SourceWarehouseId\" = \"DestinationWarehouseId\"\r\n)");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.StockMovementItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DestinationLocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("DispatchedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<decimal>("ReceivedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<int?>("SourceLocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StockMovementId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DestinationLocationId")
+                        .HasDatabaseName("IX_StockMovementItems_DestinationLocation");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("IX_StockMovementItems_Product");
+
+                    b.HasIndex("SourceLocationId")
+                        .HasDatabaseName("IX_StockMovementItems_SourceLocation");
+
+                    b.HasIndex("StockMovementId")
+                        .HasDatabaseName("IX_StockMovementItems_StockMovement");
+
+                    b.ToTable("StockMovementItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StockMovementItems_Location_Required", "\"SourceLocationId\" IS NOT NULL\r\nOR \"DestinationLocationId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_StockMovementItems_Locations_Different", "\"SourceLocationId\" IS NULL\r\nOR \"DestinationLocationId\" IS NULL\r\nOR \"SourceLocationId\" <> \"DestinationLocationId\"");
+
+                            t.HasCheckConstraint("CK_StockMovementItems_Quantity_Positive", "\"Quantity\" > 0");
+
+                            t.HasCheckConstraint("CK_StockMovementItems_TransferQuantities_Valid", "\"DispatchedQuantity\" >= 0\r\nAND \"ReceivedQuantity\" >= 0\r\nAND \"ReceivedQuantity\" <= \"DispatchedQuantity\"\r\nAND \"DispatchedQuantity\" <= \"Quantity\"");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.StockReconciliation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("PostedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PostedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WarehouseLocationId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("PostedByUserId");
+
+                    b.HasIndex("ReferenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StockReconciliations_ReferenceNumber");
+
+                    b.HasIndex("WarehouseLocationId", "Status", "CreatedAtUtc")
+                        .HasDatabaseName("IX_StockReconciliations_Location_Status_CreatedAtUtc");
+
+                    b.ToTable("StockReconciliations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StockReconciliations_Status_Valid", "\"Status\" IN ('Draft', 'Posted', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.StockReconciliationItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CountedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StockReconciliationId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SystemQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("IX_StockReconciliationItems_ProductId");
+
+                    b.HasIndex("StockReconciliationId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StockReconciliationItems_Reconciliation_Product");
+
+                    b.ToTable("StockReconciliationItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StockReconciliationItems_CountedQuantity_NonNegative", "\"CountedQuantity\" IS NULL\r\nOR \"CountedQuantity\" >= 0");
+
+                            t.HasCheckConstraint("CK_StockReconciliationItems_SystemQuantity_NonNegative", "\"SystemQuantity\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.StockReservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal>("ReleasedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WarehouseLocationId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ReferenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StockReservations_ReferenceNumber");
+
+                    b.HasIndex("WarehouseLocationId");
+
+                    b.HasIndex("ProductId", "WarehouseLocationId", "Status")
+                        .HasDatabaseName("IX_StockReservations_Product_Location_Status");
+
+                    b.ToTable("StockReservations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StockReservations_Quantity_Positive", "\"Quantity\" > 0");
+
+                            t.HasCheckConstraint("CK_StockReservations_ReleasedQuantity_Valid", "\"ReleasedQuantity\" >= 0 AND \"ReleasedQuantity\" <= \"Quantity\"");
+
+                            t.HasCheckConstraint("CK_StockReservations_Status_Consistent", "(\r\n    \"Status\" = 'Active'\r\n    AND \"ReleasedQuantity\" = 0\r\n)\r\nOR\r\n(\r\n    \"Status\" = 'PartiallyReleased'\r\n    AND \"ReleasedQuantity\" > 0\r\n    AND \"ReleasedQuantity\" < \"Quantity\"\r\n)\r\nOR\r\n(\r\n    \"Status\" = 'Released'\r\n    AND \"ReleasedQuantity\" = \"Quantity\"\r\n)");
+
+                            t.HasCheckConstraint("CK_StockReservations_Status_Valid", "\"Status\" IN ('Active', 'PartiallyReleased', 'Released')");
                         });
                 });
 
@@ -390,6 +729,150 @@ namespace backend.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("backend.Models.StockMovement", b =>
+                {
+                    b.HasOne("backend.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Warehouse", "DestinationWarehouse")
+                        .WithMany()
+                        .HasForeignKey("DestinationWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.User", "PostedByUser")
+                        .WithMany()
+                        .HasForeignKey("PostedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.StockMovement", "ReversalOfMovement")
+                        .WithOne("ReversalMovement")
+                        .HasForeignKey("backend.Models.StockMovement", "ReversalOfMovementId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.Warehouse", "SourceWarehouse")
+                        .WithMany()
+                        .HasForeignKey("SourceWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("DestinationWarehouse");
+
+                    b.Navigation("PostedByUser");
+
+                    b.Navigation("ReversalOfMovement");
+
+                    b.Navigation("SourceWarehouse");
+                });
+
+            modelBuilder.Entity("backend.Models.StockMovementItem", b =>
+                {
+                    b.HasOne("backend.Models.WarehouseLocation", "DestinationLocation")
+                        .WithMany()
+                        .HasForeignKey("DestinationLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.WarehouseLocation", "SourceLocation")
+                        .WithMany()
+                        .HasForeignKey("SourceLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.StockMovement", "StockMovement")
+                        .WithMany("Items")
+                        .HasForeignKey("StockMovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DestinationLocation");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("SourceLocation");
+
+                    b.Navigation("StockMovement");
+                });
+
+            modelBuilder.Entity("backend.Models.StockReconciliation", b =>
+                {
+                    b.HasOne("backend.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.User", "PostedByUser")
+                        .WithMany()
+                        .HasForeignKey("PostedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.WarehouseLocation", "WarehouseLocation")
+                        .WithMany()
+                        .HasForeignKey("WarehouseLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("PostedByUser");
+
+                    b.Navigation("WarehouseLocation");
+                });
+
+            modelBuilder.Entity("backend.Models.StockReconciliationItem", b =>
+                {
+                    b.HasOne("backend.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.StockReconciliation", "StockReconciliation")
+                        .WithMany("Items")
+                        .HasForeignKey("StockReconciliationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("StockReconciliation");
+                });
+
+            modelBuilder.Entity("backend.Models.StockReservation", b =>
+                {
+                    b.HasOne("backend.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.WarehouseLocation", "WarehouseLocation")
+                        .WithMany()
+                        .HasForeignKey("WarehouseLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("WarehouseLocation");
+                });
+
             modelBuilder.Entity("backend.Models.Warehouse", b =>
                 {
                     b.HasOne("backend.Models.Branch", "OwnerBranch")
@@ -440,6 +923,18 @@ namespace backend.Migrations
             modelBuilder.Entity("backend.Models.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("backend.Models.StockMovement", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("ReversalMovement");
+                });
+
+            modelBuilder.Entity("backend.Models.StockReconciliation", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("backend.Models.Warehouse", b =>

@@ -30,8 +30,20 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             WarehouseNotFoundException ex =>
                 (404, "Warehouse Not Found", ex.Message),
 
+            StockMovementNotFoundException ex =>
+                (404, "Stock Movement Not Found", ex.Message),
+
             WarehouseBranchAssignmentNotFoundException ex =>
                 (404, "Assignment Not Found", ex.Message),
+
+            StockReservationNotFoundException ex =>
+                (404, "Stock Reservation Not Found", ex.Message),
+
+            StockReconciliationNotFoundException ex =>
+                (404, "Stock Reconciliation Not Found", ex.Message),
+
+            StockReconciliationItemNotFoundException ex =>
+                (404, "Stock Reconciliation Item Not Found", ex.Message),
 
             DuplicateSkuException ex =>
                 (409, "Duplicate Product SKU", ex.Message),
@@ -68,6 +80,18 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             InactiveWarehouseCannotBeUpdatedException ex =>
                 (409, "Inactive Warehouse", ex.Message),
+
+            InsufficientStockException ex =>
+                (409, "Insufficient Stock", ex.Message),
+
+            InvalidStockMovementStateException ex =>
+                (409, "Invalid Stock Movement State", ex.Message),
+
+            InvalidStockReconciliationStateException ex =>
+                (409, "Invalid Stock Reconciliation State", ex.Message),
+
+            StockMovementAlreadyReversedException ex =>
+                (409, "Stock Movement Already Reversed", ex.Message),
 
             InvalidOperationException ex =>
                 (409, "Operation Conflict", ex.Message),

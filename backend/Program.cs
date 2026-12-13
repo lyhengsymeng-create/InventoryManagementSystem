@@ -60,6 +60,35 @@ builder.Services.AddScoped<IWarehouseBranchAssignmentService,
     WarehouseBranchAssignmentService>();
 builder.Services.AddScoped<IWarehouseRepository, WarehouseRepository>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
+builder.Services.AddScoped<IStockMovementRepository,
+    StockMovementRepository>();
+
+builder.Services.AddScoped<IStockMovementReferenceNumberGenerator,
+    StockMovementReferenceNumberGenerator>();
+
+builder.Services.AddScoped<IStockMovementService,
+    StockMovementService>();
+
+builder.Services.AddScoped<IStockReservationRepository,
+    StockReservationRepository>();
+
+builder.Services.AddScoped<IStockReservationReferenceNumberGenerator,
+    StockReservationReferenceNumberGenerator>();
+
+builder.Services.AddScoped<IStockReservationService,
+    StockReservationService>();
+
+builder.Services.AddScoped<IStockReconciliationRepository,
+    StockReconciliationRepository>();
+
+builder.Services.AddScoped<IStockReconciliationReferenceNumberGenerator,
+    StockReconciliationReferenceNumberGenerator>();
+
+builder.Services.AddScoped<IStockMovementPostingService,
+    StockMovementPostingService>();
+builder.Services.AddScoped<IStockReconciliationService,
+    StockReconciliationService>();
+
 
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 // JWT Options Validation
@@ -108,6 +137,93 @@ builder.Services
                 };
         });
 
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("StockMovements.Read", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockMovements.CreateDraft", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockMovements.UpdateDraft", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockMovements.CancelDraft", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockMovements.Post", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockMovements.Reverse", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReservations.Read", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReservations.Create", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReservations.Release", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReconciliations.Read", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReconciliations.CreateDraft", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReconciliations.UpdateCount", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReconciliations.Post", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("MANAGER", "ADMIN");
+    });
+
+    options.AddPolicy("StockReconciliations.CancelDraft", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("STAFF", "MANAGER", "ADMIN");
+    });
+});
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())

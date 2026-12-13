@@ -1,4 +1,4 @@
-﻿# Visual Studio
+# Visual Studio
 .vs/
 **/bin/
 **/obj/
@@ -30,3 +30,24 @@
 
 # Logs
 *.log
+
+# Test results and coverage
+**/TestResults/
+**/coverage/
+*.trx
+coverage.cobertura.xml
+
+# Database backups
+database-backups/
+*.backup
+*.dump
+
+# Local review and debugging files
+Phase3-CurrentSource-Review.txt
+SecurityReview_Source.txt
+stock-movement-context.txt
+stock-movement-implementation-context.txt
+dispatch-test-log.txt
+
+# Local backup folders
+frontend_backup_*/
