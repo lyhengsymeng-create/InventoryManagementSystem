@@ -59,24 +59,24 @@ The backend uses a layered architecture to separate application responsibilities
 
 ```text
 InventoryManagementSystem/
-â”‚
-â”œâ”€â”€ backend/
-â”‚   â”œâ”€â”€ Controllers/       # HTTP API endpoints
-â”‚   â”œâ”€â”€ Services/          # Business logic
-â”‚   â”œâ”€â”€ Repositories/      # Data access operations
-â”‚   â”œâ”€â”€ Data/              # AppDbContext
-â”‚   â”œâ”€â”€ DTOs/              # Data transfer objects
-â”‚   â”œâ”€â”€ Models/            # Domain and entity models
-â”‚   â”œâ”€â”€ Exceptions/        # Exception handling
-â”‚   â””â”€â”€ Migrations/        # Database migrations
-â”‚
-â”œâ”€â”€ backend.Tests/
-â”‚   â”œâ”€â”€ Infrastructure/    # Integration test infrastructure
-â”‚   â””â”€â”€ *Tests.cs          # API and service tests
-â”‚
-â”œâ”€â”€ frontend/              # Angular application
-â”‚
-â””â”€â”€ README.md
+|
++-- backend/
+|   +-- Controllers/
+|   +-- Services/
+|   +-- Repositories/
+|   +-- Data/
+|   +-- DTOs/
+|   +-- Models/
+|   +-- Exceptions/
+|   +-- Migrations/
+|
++-- backend.Tests/
+|   +-- Infrastructure/
+|   +-- *Tests.cs
+|
++-- frontend/
+|
++-- README.md
 ```
 
 ## Database and Data Integrity
