@@ -133,13 +133,6 @@ export class ProductList implements OnInit {
         Validators.min(0.01),
       ],
     ],
-    quantity: [
-      0,
-      [
-        Validators.required,
-        Validators.min(0),
-      ],
-    ],
   });
 
   ngOnInit(): void {
@@ -245,7 +238,6 @@ export class ProductList implements OnInit {
       name: product.name,
       sku: product.sku,
       unitPrice: product.unitPrice,
-      quantity: product.quantity,
     });
 
     window.scrollTo({
@@ -268,7 +260,6 @@ export class ProductList implements OnInit {
       name: '',
       sku: '',
       unitPrice: 0.01,
-      quantity: 0,
     });
   }
 
@@ -289,7 +280,6 @@ export class ProductList implements OnInit {
         name: raw.name.trim(),
         sku: raw.sku.trim(),
         unitPrice: Number(raw.unitPrice),
-        quantity: Math.max(0, Math.trunc(Number(raw.quantity))),
       };
 
       this.productService
@@ -312,7 +302,6 @@ export class ProductList implements OnInit {
         name: raw.name.trim(),
         sku: raw.sku.trim(),
         unitPrice: Number(raw.unitPrice),
-        quantity: Math.max(0, Math.trunc(Number(raw.quantity))),
       };
 
       this.productService
@@ -327,8 +316,7 @@ export class ProductList implements OnInit {
               name: '',
               sku: '',
               unitPrice: 0.01,
-              quantity: 0,
-            });
+                    });
 
             this.currentPage.set(1);
             this.sortBy.set('id');
@@ -341,42 +329,6 @@ export class ProductList implements OnInit {
           },
         });
     }
-  }
-
-  onQuantityChange(product: Product, delta: number): void {
-    if (this.submitting()) {
-      return;
-    }
-
-    const nextQuantity = Math.max(0, product.quantity + delta);
-
-    if (nextQuantity === product.quantity) {
-      return;
-    }
-
-    this.submitting.set(true);
-    this.errorMessage.set(null);
-
-    const updateDto: UpdateProductDto = {
-      name: product.name,
-      sku: product.sku,
-      unitPrice: product.unitPrice,
-      quantity: nextQuantity,
-      categoryId: product.categoryId ?? null,
-    };
-
-    this.productService
-      .updateProduct(product.id, updateDto)
-      .pipe(
-        finalize(() => this.submitting.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => this.loadProducts(),
-        error: (err: Error) => {
-          this.errorMessage.set(err.message);
-        },
-      });
   }
 
   onDeleteProduct(id: number): void {

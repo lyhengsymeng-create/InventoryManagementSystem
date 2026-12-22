@@ -87,7 +87,7 @@ public class ProductService : IProductService
             Name = dto.Name,
             SKU = sku,
             UnitPrice = dto.UnitPrice,
-            Quantity = dto.Quantity,
+            Quantity = 0,
             CategoryId = dto.CategoryId
         };
 
@@ -122,7 +122,6 @@ public class ProductService : IProductService
         product.Name = dto.Name;
         product.SKU = sku;
         product.UnitPrice = dto.UnitPrice;
-        product.Quantity = dto.Quantity;
         product.CategoryId = dto.CategoryId;
 
         await SaveChangesSafelyAsync(sku);

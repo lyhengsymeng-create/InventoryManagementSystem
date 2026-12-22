@@ -16,8 +16,6 @@ public class ProductCreateDto
     [Range(typeof(decimal), "0.01", "999999999999.99")]
     public decimal UnitPrice { get; set; }
 
-    [Range(0, int.MaxValue)]
-    public int Quantity { get; set; }
 
     [Range(1, int.MaxValue)]
     public int? CategoryId { get; set; }

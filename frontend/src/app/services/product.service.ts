@@ -68,7 +68,6 @@ export class ProductService {
       name: dto.name.trim(),
       sku: dto.sku.trim(),
       unitPrice: Number(dto.unitPrice),
-      quantity: Math.max(0, Math.trunc(Number(dto.quantity))),
       categoryId: dto.categoryId ?? null,
    };
    return this.http
@@ -86,7 +85,6 @@ export class ProductService {
       name: dto.name.trim(),
       sku: dto.sku.trim(),
       unitPrice: Number(dto.unitPrice),
-      quantity: Math.max(0, Math.trunc(Number(dto.quantity))),
       categoryId: dto.categoryId ?? null,
     };
     return this.http

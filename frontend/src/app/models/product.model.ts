@@ -19,7 +19,6 @@ export interface CreateProductDto {
   name: string;
   sku: string;
   unitPrice: number;
-  quantity: number;
   categoryId?: number | null;
 }
 
@@ -27,6 +26,5 @@ export interface UpdateProductDto {
   name: string;
   sku: string;
   unitPrice: number;
-  quantity: number;
   categoryId?: number | null;
 }
