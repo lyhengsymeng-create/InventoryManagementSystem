@@ -78,61 +78,53 @@
 
     <!-- Topbar -->
 
-<!-- Topbar -->
-<header class="topbar">
+    <!-- Topbar -->
+    <header class="topbar">
 
-  <div class="breadcrumb">
-    <span>Workspace</span>
-    <span class="breadcrumb-separator">/</span>
-    <strong>Products</strong>
-  </div>
+      <div class="breadcrumb">
+        <span>Workspace</span>
+        <span class="breadcrumb-separator">/</span>
+        <strong>Products</strong>
+      </div>
 
-  <div class="topbar-right">
+      <div class="topbar-right">
 
-    <div class="system-status">
-      <span class="status-dot"></span>
-      System Online
-    </div>
-
-    @if (currentUser(); as user) {
-      <div class="profile-section">
-
-        <div
-          class="profile-avatar"
-          aria-hidden="true"
-        >
-          {{ profileInitials() }}
+        <div class="system-status">
+          <span class="status-dot"></span>
+          System Online
         </div>
 
-        <div class="profile-info">
-          <strong>{{ user.fullName }}</strong>
-          <span>{{ profileRole() }}</span>
-          <small>{{ user.email }}</small>
+        @if (currentUser(); as user) {
+        <div class="profile-section">
+
+          <div class="profile-avatar" aria-hidden="true">
+            {{ profileInitials() }}
+          </div>
+
+          <div class="profile-info">
+            <strong>{{ user.fullName }}</strong>
+            <span>{{ profileRole() }}</span>
+            <small>{{ user.email }}</small>
+          </div>
+
+          <button type="button" class="logout-button" (click)="onLogout()" aria-label="Log out of your account"
+            title="Log out">
+            <span aria-hidden="true">↪</span>
+            <span>Logout</span>
+          </button>
+
         </div>
-
-        <button
-          type="button"
-          class="logout-button"
-          (click)="onLogout()"
-          aria-label="Log out of your account"
-          title="Log out"
-        >
-          <span aria-hidden="true">↪</span>
-          <span>Logout</span>
-        </button>
+        } @else {
+        <div class="profile-section">
+          <span class="profile-info">
+            No active user session
+          </span>
+        </div>
+        }
 
       </div>
-    } @else {
-      <div class="profile-section">
-        <span class="profile-info">
-          No active user session
-        </span>
-      </div>
-    }
 
-  </div>
-
-</header>
+    </header>
 
 
     <!-- Page Content -->
@@ -261,21 +253,8 @@
               }
             </div>
 
-            <div class="form-field">
-              <label for="product-quantity">Quantity <span>*</span></label>
-              <input id="product-quantity" type="number" min="0" step="1" formControlName="quantity" placeholder="0"
-                [class.input-invalid]="productForm.controls.quantity.touched && productForm.controls.quantity.invalid" />
-
-              @if (productForm.controls.quantity.touched && productForm.controls.quantity.invalid) {
-              <small class="field-error">
-                Quantity must be 0 or greater.
-              </small>
-              }
-            </div>
-
           </div>
-
-          <div class="form-actions">
+            <div class="form-actions">
 
             @if (editingId() !== null) {
             <button class="btn btn-secondary" type="button" (click)="cancelEdit()" [disabled]="submitting()">
@@ -291,9 +270,8 @@
               <span>＋</span>
               {{ editingId() !== null ? 'Update Product' : 'Add Product' }}
               }
-            </button>
-
-          </div>
+             </button>
+            </div>
 
         </form>
       </section>
@@ -436,21 +414,7 @@
                   </strong>
                 </td>
 
-                <td>
-                  <div class="quantity-cell">
-                    <button type="button" class="quantity-button" (click)="onQuantityChange(product, -1)"
-                      [disabled]="product.quantity === 0 || submitting()" aria-label="Decrease quantity">
-                      −
-                    </button>
-
-                    <strong>{{ product.quantity | number }}</strong>
-
-                    <button type="button" class="quantity-button" (click)="onQuantityChange(product, 1)"
-                      [disabled]="submitting()" aria-label="Increase quantity">
-                      +
-                    </button>
-                  </div>
-                </td>
+                <td><strong>{{ product.quantity | number }}</strong></td>
 
                 <td>
                   @if (product.quantity > 0) {
@@ -474,15 +438,11 @@
                       Edit
                     </button>
 
-                   @if (canDeleteProducts()) {
-                         <button
-                      type="button"
-                      class="action-button delete-action"
-                      (click)="onDeleteProduct(product.id)"
-                      [disabled]="submitting()"
-                      title="Delete product" > Delete
-                        </button>
-                        }
+                    @if (canDeleteProducts()) {
+                    <button type="button" class="action-button delete-action" (click)="onDeleteProduct(product.id)"
+                      [disabled]="submitting()" title="Delete product"> Delete
+                    </button>
+                    }
 
                   </div>
                 </td>
