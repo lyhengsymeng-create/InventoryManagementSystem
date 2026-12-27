@@ -26,6 +26,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             BranchNotFoundException ex =>
                 (404, "Branch Not Found", ex.Message),
+            UserNotFoundException ex =>
+                (404, "User Not Found", ex.Message),
 
             WarehouseNotFoundException ex =>
                 (404, "Warehouse Not Found", ex.Message),
@@ -35,6 +37,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             WarehouseBranchAssignmentNotFoundException ex =>
                 (404, "Assignment Not Found", ex.Message),
+            UserBranchAssignmentNotFoundException ex =>
+                (404, "User Branch Assignment Not Found", ex.Message),
 
             StockReservationNotFoundException ex =>
                 (404, "Stock Reservation Not Found", ex.Message),
@@ -65,9 +69,13 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             WarehouseBranchAssignmentAlreadyExistsException ex =>
                 (409, "Duplicate Warehouse Branch Assignment", ex.Message),
+            UserBranchAssignmentAlreadyExistsException ex =>
+                (409, "Duplicate Active User Branch Assignment", ex.Message),
 
             InactiveBranchCannotBeAssignedException ex =>
                 (409, "Inactive Branch", ex.Message),
+            InactiveUserCannotBeAssignedException ex =>
+                (409, "Inactive User", ex.Message),
 
             InactiveBranchCannotBeUpdatedException ex =>
                 (409, "Inactive Branch", ex.Message),

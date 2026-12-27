@@ -1,4 +1,4 @@
-
+﻿
 using backend.DTOs;
 using backend.Exceptions;
 using backend.Models;
@@ -97,7 +97,6 @@ public class ProductServiceTests
             Name = "Keyboard",
             SKU = "KEY-001",
             UnitPrice = 50,
-            Quantity = 20
         };
 
         var result = await _service.CreateAsync(dto);
@@ -106,7 +105,7 @@ public class ProductServiceTests
         Assert.Equal("Keyboard", result.Name);
         Assert.Equal("KEY-001", result.SKU);
         Assert.Equal(50, result.UnitPrice);
-        Assert.Equal(20, result.Quantity);
+        Assert.Equal(0, result.Quantity);
         Assert.Null(result.CategoryId);
 
         Assert.Single(_repository.Products);
@@ -130,7 +129,6 @@ public class ProductServiceTests
             Name = "New Product",
             SKU = "DUP-001",
             UnitPrice = 200,
-            Quantity = 5
         };
 
         await Assert.ThrowsAsync<DuplicateSkuException>(
@@ -157,7 +155,6 @@ public class ProductServiceTests
             Name = "New Product",
             SKU = "sku-001",
             UnitPrice = 200,
-            Quantity = 5
         };
 
         await Assert.ThrowsAsync<DuplicateSkuException>(
@@ -175,7 +172,6 @@ public class ProductServiceTests
             Name = "Monitor",
             SKU = "MON-001",
             UnitPrice = 300,
-            Quantity = 5,
             CategoryId = 999
         };
 
@@ -202,7 +198,6 @@ public class ProductServiceTests
             Name = "Rice New",
             SKU = " ABC-001 ",
             UnitPrice = 3,
-            Quantity = 5
         };
 
         await Assert.ThrowsAsync<DuplicateSkuException>(
@@ -228,7 +223,6 @@ public class ProductServiceTests
             Name = "Rice Updated",
             SKU = "abc-001",
             UnitPrice = 3,
-            Quantity = 20
         };
 
         await _service.UpdateAsync(1, dto);
@@ -247,7 +241,6 @@ public class ProductServiceTests
             Name = "Monitor",
             SKU = "MON-001",
             UnitPrice = 300,
-            Quantity = 5,
             CategoryId = 10
         };
 
@@ -279,7 +272,6 @@ public class ProductServiceTests
             Name = "New Name",
             SKU = "NEW-001",
             UnitPrice = 200,
-            Quantity = 15
         };
 
         await _service.UpdateAsync(1, dto);
@@ -289,7 +281,7 @@ public class ProductServiceTests
         Assert.Equal("New Name", updatedProduct.Name);
         Assert.Equal("NEW-001", updatedProduct.SKU);
         Assert.Equal(200, updatedProduct.UnitPrice);
-        Assert.Equal(15, updatedProduct.Quantity);
+        Assert.Equal(5, updatedProduct.Quantity);
         Assert.Equal(1, _repository.SaveChangesCount);
     }
 
@@ -310,7 +302,6 @@ public class ProductServiceTests
             Name = "Updated Laptop",
             SKU = "LAP-001",
             UnitPrice = 1200,
-            Quantity = 15
         };
 
         await _service.UpdateAsync(1, dto);
@@ -320,7 +311,7 @@ public class ProductServiceTests
         Assert.Equal("Updated Laptop", updatedProduct.Name);
         Assert.Equal("LAP-001", updatedProduct.SKU);
         Assert.Equal(1200, updatedProduct.UnitPrice);
-        Assert.Equal(15, updatedProduct.Quantity);
+        Assert.Equal(10, updatedProduct.Quantity);
         Assert.Equal(1, _repository.SaveChangesCount);
     }
 
@@ -332,7 +323,6 @@ public class ProductServiceTests
             Name = "Product",
             SKU = "PRO-001",
             UnitPrice = 100,
-            Quantity = 5
         };
 
         await Assert.ThrowsAsync<ProductNotFoundException>(
@@ -367,7 +357,6 @@ public class ProductServiceTests
             Name = "Updated Product",
             SKU = "SKU-002",
             UnitPrice = 150,
-            Quantity = 15
         };
 
         await Assert.ThrowsAsync<DuplicateSkuException>(
@@ -394,7 +383,6 @@ public class ProductServiceTests
             Name = "Updated Laptop",
             SKU = "LAP-001",
             UnitPrice = 1200,
-            Quantity = 15,
             CategoryId = 999
         };
 
@@ -424,7 +412,6 @@ public class ProductServiceTests
             Name = "Updated Laptop",
             SKU = "LAP-001",
             UnitPrice = 1200,
-            Quantity = 15,
             CategoryId = 10
         };
 

@@ -17,6 +17,13 @@ public class AppDbContext : DbContext
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<UserBranchAssignment> UserBranchAssignments
+    => Set<UserBranchAssignment>();
+
+    public DbSet<UserWarehouseAssignment> UserWarehouseAssignments
+        => Set<UserWarehouseAssignment>();
+
+
     public DbSet<Branch> Branches => Set<Branch>();
 
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
@@ -52,7 +59,8 @@ public class AppDbContext : DbContext
         ConfigureProduct(modelBuilder);
         ConfigureCategory(modelBuilder);
         ConfigureUser(modelBuilder);
-
+        ConfigureUserBranchAssignment(modelBuilder);
+        ConfigureUserWarehouseAssignment(modelBuilder);
         ConfigureBranch(modelBuilder);
         ConfigureWarehouse(modelBuilder);
         ConfigureWarehouseLocation(modelBuilder);
@@ -144,6 +152,146 @@ public class AppDbContext : DbContext
                 .IsRequired();
 
             entity.Property(u => u.UpdatedAtUtc);
+        });
+    }
+
+    private static void ConfigureUserBranchAssignment(
+    ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserBranchAssignment>(entity =>
+        {
+            entity.ToTable("UserBranchAssignments", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_UserBranchAssignments_Deactivation",
+                    """
+                (
+                    "IsActive" = TRUE
+                    AND "DeactivatedAtUtc" IS NULL
+                    AND "DeactivatedByUserId" IS NULL
+                )
+                OR
+                (
+                    "IsActive" = FALSE
+                    AND "DeactivatedAtUtc" IS NOT NULL
+                    AND "DeactivatedByUserId" IS NOT NULL
+                )
+                """);
+            });
+
+            entity.HasKey(x => x.Id);
+
+            entity.HasIndex(x => new
+            {
+                x.UserId,
+                x.BranchId
+            })
+                .IsUnique()
+                .HasFilter("\"IsActive\" = TRUE")
+                .HasDatabaseName(
+                    "UX_UserBranchAssignments_Active");
+
+            entity.HasIndex(x => new
+            {
+                x.UserId,
+                x.IsActive
+            })
+                .HasDatabaseName(
+                    "IX_UserBranchAssignments_User_Active");
+
+            entity.HasIndex(x => x.BranchId)
+                .HasDatabaseName(
+                    "IX_UserBranchAssignments_Branch");
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Branch>()
+                .WithMany()
+                .HasForeignKey(x => x.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.AssignedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.DeactivatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureUserWarehouseAssignment(
+    ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserWarehouseAssignment>(entity =>
+        {
+            entity.ToTable("UserWarehouseAssignments", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_UserWarehouseAssignments_Deactivation",
+                    """
+                (
+                    "IsActive" = TRUE
+                    AND "DeactivatedAtUtc" IS NULL
+                    AND "DeactivatedByUserId" IS NULL
+                )
+                OR
+                (
+                    "IsActive" = FALSE
+                    AND "DeactivatedAtUtc" IS NOT NULL
+                    AND "DeactivatedByUserId" IS NOT NULL
+                )
+                """);
+            });
+
+            entity.HasKey(x => x.Id);
+
+            entity.HasIndex(x => new
+            {
+                x.UserId,
+                x.WarehouseId
+            })
+                .IsUnique()
+                .HasFilter("\"IsActive\" = TRUE")
+                .HasDatabaseName(
+                    "UX_UserWarehouseAssignments_Active");
+
+            entity.HasIndex(x => new
+            {
+                x.UserId,
+                x.IsActive
+            })
+                .HasDatabaseName(
+                    "IX_UserWarehouseAssignments_User_Active");
+
+            entity.HasIndex(x => x.WarehouseId)
+                .HasDatabaseName(
+                    "IX_UserWarehouseAssignments_Warehouse");
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Warehouse>()
+                .WithMany()
+                .HasForeignKey(x => x.WarehouseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.AssignedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.DeactivatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 
