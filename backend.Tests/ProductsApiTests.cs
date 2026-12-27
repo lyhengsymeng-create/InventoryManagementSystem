@@ -439,7 +439,7 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task CreateProduct_NegativeQuantity_ReturnsBadRequest()
+    public async Task CreateProduct_QuantityFieldIgnored_StartsAtZero()
     {
         await ClearProductsAsync();
 
@@ -447,7 +447,7 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
 
         var product = new
         {
-            name = "Invalid Quantity Product",
+            name = "Quantity Ignored Product",
             sku = $"QTY-{Guid.NewGuid():N}",
             unitPrice = 10.00m,
             quantity = -5,
@@ -459,10 +459,16 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             product);
 
         Assert.Equal(
-            HttpStatusCode.BadRequest,
+            HttpStatusCode.Created,
             response.StatusCode);
-    }
 
+        var body = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            0,
+            body.GetProperty("quantity").GetInt32());
+    }
     [Fact]
     public async Task CreateProduct_MissingName_ReturnsBadRequest()
     {
@@ -493,13 +499,28 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
     // =========================================================
 
     [Fact]
-    public async Task UpdateProduct_ValidData_ReturnsNoContent()
+    public async Task UpdateProduct_ValidData_PreservesExistingQuantity()
     {
         await ClearProductsAsync();
 
         var productId = await CreateProductAsync();
 
         SetBearerToken("STAFF");
+
+        // Capture the original quantity before updating.
+        var beforeResponse = await _client.GetAsync(
+            $"/api/products/{productId}");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            beforeResponse.StatusCode);
+
+        var beforeBody = await beforeResponse.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var originalQuantity = beforeBody
+            .GetProperty("quantity")
+            .GetInt32();
 
         var updatedProduct = new
         {
@@ -541,8 +562,9 @@ public class ProductsApiTests : IClassFixture<CustomWebApplicationFactory>
             updatedProduct.unitPrice,
             body.GetProperty("unitPrice").GetDecimal());
 
+        // Quantity must remain unchanged.
         Assert.Equal(
-            updatedProduct.quantity,
+            originalQuantity,
             body.GetProperty("quantity").GetInt32());
     }
 

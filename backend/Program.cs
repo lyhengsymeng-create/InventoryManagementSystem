@@ -53,6 +53,10 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IBranchRepository, BranchRepository>();
+builder.Services.AddScoped<IUserBranchAssignmentRepository,
+    UserBranchAssignmentRepository>();
+builder.Services.AddScoped<IUserBranchAssignmentService,
+    UserBranchAssignmentService>();
 builder.Services.AddScoped<IBranchService, BranchService>();
 builder.Services.AddScoped<IWarehouseBranchAssignmentRepository,
     WarehouseBranchAssignmentRepository>();

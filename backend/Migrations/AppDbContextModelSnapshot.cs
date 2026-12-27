@@ -264,7 +264,7 @@ namespace backend.Migrations
 
                             t.HasCheckConstraint("CK_StockMovements_Status_Valid", "\"Status\" IN (\r\n    'Draft',\r\n    'Posted',\r\n    'Cancelled',\r\n    'PartiallyDispatched',\r\n    'InTransit',\r\n    'PartiallyReceived'\r\n)");
 
-                            t.HasCheckConstraint("CK_StockMovements_Warehouses_Valid", "(\r\n    \"MovementType\" IN (\r\n        'OpeningStock',\r\n        'StockIn',\r\n        'AdjustmentIn'\r\n    )\r\n    AND \"SourceWarehouseId\" IS NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" IN (\r\n        'StockOut',\r\n        'AdjustmentOut'\r\n    )\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'Transfer'\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n    AND \"SourceWarehouseId\" <> \"DestinationWarehouseId\"\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'Reversal'\r\n    AND (\r\n        \"SourceWarehouseId\" IS NOT NULL\r\n        OR \"DestinationWarehouseId\" IS NOT NULL\r\n    )\r\n   \r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'StockConditionTransfer'\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n    AND \"SourceWarehouseId\" = \"DestinationWarehouseId\"\r\n)");
+                            t.HasCheckConstraint("CK_StockMovements_Warehouses_Valid", "(\r\n    \"MovementType\" IN (\r\n        'OpeningStock',\r\n        'StockIn',\r\n        'AdjustmentIn'\r\n    )\r\n    AND \"SourceWarehouseId\" IS NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" IN (\r\n        'StockOut',\r\n        'AdjustmentOut'\r\n    )\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'Transfer'\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n    AND \"SourceWarehouseId\" <> \"DestinationWarehouseId\"\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'Reversal'\r\n    AND (\r\n        \"SourceWarehouseId\" IS NOT NULL\r\n        OR \"DestinationWarehouseId\" IS NOT NULL\r\n    )\r\n\r\n)\r\nOR\r\n(\r\n    \"MovementType\" = 'StockConditionTransfer'\r\n    AND \"SourceWarehouseId\" IS NOT NULL\r\n    AND \"DestinationWarehouseId\" IS NOT NULL\r\n    AND \"SourceWarehouseId\" = \"DestinationWarehouseId\"\r\n)");
                         });
                 });
 
@@ -549,6 +549,110 @@ namespace backend.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("backend.Models.UserBranchAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssignedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeactivatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DeactivatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("IX_UserBranchAssignments_Branch");
+
+                    b.HasIndex("DeactivatedByUserId");
+
+                    b.HasIndex("UserId", "BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_UserBranchAssignments_Active")
+                        .HasFilter("\"IsActive\" = TRUE");
+
+                    b.HasIndex("UserId", "IsActive")
+                        .HasDatabaseName("IX_UserBranchAssignments_User_Active");
+
+                    b.ToTable("UserBranchAssignments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserBranchAssignments_Deactivation", "(\r\n    \"IsActive\" = TRUE\r\n    AND \"DeactivatedAtUtc\" IS NULL\r\n    AND \"DeactivatedByUserId\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"IsActive\" = FALSE\r\n    AND \"DeactivatedAtUtc\" IS NOT NULL\r\n    AND \"DeactivatedByUserId\" IS NOT NULL\r\n)");
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.UserWarehouseAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssignedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeactivatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DeactivatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("DeactivatedByUserId");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("IX_UserWarehouseAssignments_Warehouse");
+
+                    b.HasIndex("UserId", "IsActive")
+                        .HasDatabaseName("IX_UserWarehouseAssignments_User_Active");
+
+                    b.HasIndex("UserId", "WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_UserWarehouseAssignments_Active")
+                        .HasFilter("\"IsActive\" = TRUE");
+
+                    b.ToTable("UserWarehouseAssignments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserWarehouseAssignments_Deactivation", "(\r\n    \"IsActive\" = TRUE\r\n    AND \"DeactivatedAtUtc\" IS NULL\r\n    AND \"DeactivatedByUserId\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"IsActive\" = FALSE\r\n    AND \"DeactivatedAtUtc\" IS NOT NULL\r\n    AND \"DeactivatedByUserId\" IS NOT NULL\r\n)");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.Warehouse", b =>
@@ -871,6 +975,58 @@ namespace backend.Migrations
                     b.Navigation("Product");
 
                     b.Navigation("WarehouseLocation");
+                });
+
+            modelBuilder.Entity("backend.Models.UserBranchAssignment", b =>
+                {
+                    b.HasOne("backend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeactivatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("backend.Models.UserWarehouseAssignment", b =>
+                {
+                    b.HasOne("backend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeactivatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("backend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("backend.Models.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("backend.Models.Warehouse", b =>
