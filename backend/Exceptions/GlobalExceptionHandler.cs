@@ -37,8 +37,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             WarehouseBranchAssignmentNotFoundException ex =>
                 (404, "Assignment Not Found", ex.Message),
+
             UserBranchAssignmentNotFoundException ex =>
                 (404, "User Branch Assignment Not Found", ex.Message),
+
+            UserWarehouseAssignmentNotFoundException ex =>
+                (404, "User Warehouse Assignment Not Found", ex.Message),
 
             StockReservationNotFoundException ex =>
                 (404, "Stock Reservation Not Found", ex.Message),
@@ -71,6 +75,9 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 (409, "Duplicate Warehouse Branch Assignment", ex.Message),
             UserBranchAssignmentAlreadyExistsException ex =>
                 (409, "Duplicate Active User Branch Assignment", ex.Message),
+
+           UserWarehouseAssignmentAlreadyExistsException ex =>
+                (409, "Duplicate Active User Warehouse Assignment", ex.Message),
 
             InactiveBranchCannotBeAssignedException ex =>
                 (409, "Inactive Branch", ex.Message),
